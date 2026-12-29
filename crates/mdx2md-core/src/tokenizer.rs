@@ -1,3 +1,5 @@
+use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Token {
     Frontmatter(String),
@@ -43,7 +45,28 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, TokenizeError> {
         }
     }
 
+    let markdown = chars;
+    let mut code_ranges = Parser::new(markdown)
+        .into_offset_iter()
+        .filter_map(|(event, range)| match event {
+            Event::Code(_) | Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(_))) => Some(range),
+            _ => None,
+        })
+        .peekable();
+
     while !chars.is_empty() {
+        let offset = markdown.len() - chars.len();
+        while code_ranges.peek().is_some_and(|range| range.start < offset) {
+            code_ranges.next();
+        }
+        if let Some(range) = code_ranges.peek().filter(|range| range.start == offset) {
+            let end = range.end;
+            md_buf.push_str(&markdown[offset..end]);
+            chars = &markdown[end..];
+            code_ranges.next();
+            continue;
+        }
+
         // Check for import/export at line start
         if is_at_line_start(&md_buf) {
             if let Some((stmt, rest)) = try_parse_import_export(chars) {
