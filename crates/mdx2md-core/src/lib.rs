@@ -55,6 +55,20 @@ mod integration_tests {
     }
 
     #[test]
+    fn preserves_markdown_code() {
+        let input = "# Example\n\n```rust\nfn main() { println!(\"hello\"); }\n```\n\nInline `{x}` and ``<Badge />``.\n\nA real expression: {value}.\n";
+        let expected = input.replace("{value}", "");
+        assert_eq!(convert(input, &Config::default()).unwrap(), expected);
+
+        for input in [
+            "~~~js\nexport const obj = { x: 1 };\n~~~\n",
+            "> ```jsx\n> const x = <Badge/>;\n> ```\n",
+        ] {
+            assert_eq!(convert(input, &Config::default()).unwrap(), input);
+        }
+    }
+
+    #[test]
     fn test_full_pipeline_kitchen_sink() {
         let input = std::fs::read_to_string(fixture_path("kitchen_sink.mdx")).unwrap();
         let toml_str = std::fs::read_to_string(fixture_path("kitchen_sink.toml")).unwrap();
